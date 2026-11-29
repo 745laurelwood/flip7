@@ -1,3 +1,5 @@
+<img src="public/icon.svg" alt="Flip 7 logo" width="80" height="80" />
+
 # flip7
 
 A web version of **Flip 7**, the push-your-luck card game. Hit for one more card, or bank what you have before a duplicate takes the lot.
