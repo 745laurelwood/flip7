@@ -26,7 +26,7 @@ export const RoundSummary: React.FC = () => {
         )}
         {!over && (
           <div className="mt-1 text-sm" style={{ color: 'var(--fg-soft)' }}>
-            First to {WINNING_SCORE} takes it
+            Highest score once anyone reaches {WINNING_SCORE}
           </div>
         )}
       </div>

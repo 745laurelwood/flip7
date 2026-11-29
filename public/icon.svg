@@ -1,13 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Flip 7">
-  <rect width="256" height="256" fill="#0a2f33"/>
-  <g transform="rotate(-13 128 138)">
-    <rect x="50" y="52" width="122" height="164" rx="20" fill="#1b4a4a" stroke="#3a7f75" stroke-width="6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Cardano">
+  <!-- Cardano, the coach for Flip 7: two dice, 3 + 4 = 7, the likeliest throw,
+       as Cardano worked out in his book on games of chance. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0f3651"/><stop offset="1" stop-color="#0a2c3f"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#faf9f5"/><stop offset="1" stop-color="#ece8de"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#tile)"/>
+  <!-- hairline rim, as on the skin's card back: keeps the tile apart from a dark toolbar -->
+  <rect x="0.375" y="0.375" width="63.25" height="63.25" rx="13.625" fill="none" stroke="#6fb0ff" stroke-opacity="0.22" stroke-width="0.75"/>
+  <g transform="rotate(-12 24 26.5)">
+    <rect x="12" y="14.5" width="24" height="24" rx="4.32" fill="url(#face)" stroke="#0a2c3f" stroke-width="1.6" paint-order="stroke"/>
+    <g fill="#0d1821"><circle cx="30.48" cy="20.02" r="2.28"/><circle cx="24" cy="26.5" r="2.28"/><circle cx="17.52" cy="32.98" r="2.28"/></g>
   </g>
-  <g transform="rotate(9 128 138)">
-    <rect x="84" y="44" width="122" height="164" rx="20" fill="#faf9f5" stroke="#cfd6d2" stroke-width="6"/>
-    <!-- Drawn rather than set: the icon is rasterised where no webfont is
-         loaded, so a <text> 7 came out in whatever the fallback happened to be. -->
-    <path d="M116 92h58l-38 74" fill="none" stroke="#0a2f33" stroke-width="21"
-          stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="rotate(13 40.5 39.5)">
+    <rect x="28.5" y="27.5" width="24" height="24" rx="4.32" fill="#d8b061" stroke="#0a2c3f" stroke-width="1.6" paint-order="stroke"/>
+    <g fill="#0d1821"><circle cx="34.02" cy="33.02" r="2.28"/><circle cx="46.98" cy="33.02" r="2.28"/><circle cx="34.02" cy="45.98" r="2.28"/><circle cx="46.98" cy="45.98" r="2.28"/></g>
   </g>
 </svg>

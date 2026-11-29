@@ -6,6 +6,7 @@ export interface GameContextValue {
   state: GameState;
   dispatch: React.Dispatch<Action>;
   myIndex: number;
+  roomInvite: string;
 
   /** Whose turn it is, and whether that is me. */
   isMyTurn: boolean;

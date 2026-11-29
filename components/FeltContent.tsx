@@ -37,7 +37,7 @@ export const FeltContent: React.FC = () => {
         </div>
         <div className="text-right text-[11px]" style={{ color: 'var(--dim)' }}>
           <div>Round {state.roundNumber}</div>
-          <div>first to {WINNING_SCORE}</div>
+          <div>highest score at {WINNING_SCORE}+</div>
         </div>
       </div>
 

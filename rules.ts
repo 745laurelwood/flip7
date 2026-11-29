@@ -10,7 +10,7 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 8;
 export const DEFAULT_PLAYERS = 4;
 
-/** First past this at the end of a round wins. */
+/** Once any player reaches this at round end, the highest total wins. */
 export const WINNING_SCORE = 200;
 
 // ============================================================
@@ -109,7 +109,7 @@ export const scorePlayer = (player: Player): number =>
 // ============================================================
 
 export const RULES_SUMMARY = `
-Flip 7 is a push-your-luck card game. First to ${WINNING_SCORE} points wins.
+Flip 7 is a push-your-luck card game. The highest score wins once anyone reaches ${WINNING_SCORE} at round end.
 
 DECK (94 cards): number cards 0-12, where each number appears as many times as its value (twelve 12s, one 1) plus a single 0. Six modifiers: +2, +4, +6, +8, +10 and x2. Nine action cards: three each of Freeze, Flip Three and Second Chance.
 

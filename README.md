@@ -1,3 +1,5 @@
+<img src="public/icon.svg" alt="Flip 7 logo" width="80" height="80" />
+
 # flip7
 
 A web version of **Flip 7**, the push-your-luck card game. Hit for one more card, or bank what you have before a duplicate takes the lot.
@@ -35,7 +37,7 @@ Get **seven different numbers** in front of you and the round ends immediately f
 Draw a Freeze or a Flip Three and you choose who it lands on, yourself included. A Second Chance is yours; only a spare, drawn while you are already holding one, has to be given away. If you are the last player still in the round, it lands on you.
 
 - **Freeze** — that player stays right now, banking whatever they have.
-- **Flip Three** — that player draws three cards, one at a time. Busting stops the run, and anything they turn up along the way waits until it is over.
+- **Flip Three** — that player draws three cards, one at a time. Busting stops the run, and action cards they turn up wait until it is over. Each queued action resolves before the next; a nested Flip Three finishes before the earlier queue resumes. Play then continues clockwise after the original drawer. A Flip 7 ends the round immediately and discards any unresolved queued actions.
 - **Second Chance** — you keep it, and it saves you from the first duplicate you draw. Nobody holds two: a spare goes to someone without one, or is discarded.
 
 ### Scoring
@@ -64,12 +66,22 @@ Everything in Flip 7 is face up, so a seat is a row rather than a hand and the w
 
 The in-app **Rulebook** covers the same ground with the cards themselves, drawn by the same component the table uses.
 
+## Multiplayer invitations
+
+Share the complete invitation shown by the host (`ROOM.PUBLICKEY`) and paste it into the join field. It pins the host's identity, so a room code alone cannot join a room. Share invitations through a channel you trust.
+
+Players and spectators receive authenticated, pairwise encrypted snapshots. All face-up cards are public; the host replaces the draw pile with anonymous count placeholders. Player actions are tied to their private identity keys, and old or forged messages are rejected. The host is trusted to hold the real draw pile and enforce the rules; the public broker can still interrupt traffic.
+
+Saved sessions keep identity keys locally. Clients reauthenticate automatically when the host reconnects. Rooms from the older plaintext protocol must be created again.
+
 ## Run locally
 
 ```bash
 npm install
 npm run dev
 ```
+
+`npm test` runs the rules, encrypted transport and App integration checks. App checks use a local fake broker with real WebCrypto; they send no traffic to the public broker. Run `npx tsc --noEmit` and `npm run build` for type and production checks.
 
 It serves on port 3007, so it can run alongside the other games.
 
