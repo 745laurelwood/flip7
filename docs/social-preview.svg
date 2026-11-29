@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="Flip 7 by Laurelwood">
+  <title>Flip 7 — Laurelwood</title>
+  <desc>One more card? Hit, stay, or push your luck.</desc>
+  <!-- Reproduce with librsvg at 2560x1280, then Lanczos-downsample to 1280x640.
+       Typography uses Avenir Next (with Arial/sans-serif fallback).
+       The embedded icon below is the exact existing Academy artwork. -->
+  <defs>
+    <linearGradient id="socialBackground" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1821"/>
+      <stop offset="1" stop-color="#0a2c3f"/>
+    </linearGradient>
+    <radialGradient id="socialLight" cx="0.82" cy="0.48" r="0.55">
+      <stop offset="0" stop-color="#0f3651" stop-opacity="0.72"/>
+      <stop offset="1" stop-color="#0f3651" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#socialBackground)"/>
+  <rect width="1280" height="640" fill="url(#socialLight)"/>
+  <g font-family="Avenir Next, Arial, sans-serif">
+    <text x="88" y="96" font-size="22" font-weight="600" letter-spacing="4" fill="#faf9f5" opacity="0.78">LAURELWOOD</text>
+    <rect x="88" y="126" width="78" height="3" rx="1.5" fill="#d8b061"/>
+    <text x="82" y="293" font-size="156" font-weight="700" letter-spacing="-4" fill="#faf9f5">Flip 7</text>
+    <text x="88" y="374" font-size="29" font-weight="600" fill="#d8b061">One more card?</text>
+    <text x="88" y="420" font-size="24" font-weight="400" fill="#ece8de" opacity="0.83">Hit, stay, or push your luck.</text>
+    <path d="M88 510H1192" stroke="#d8b061" stroke-opacity="0.19"/>
+    <text x="88" y="554" font-size="19" font-weight="500" fill="#ece8de" opacity="0.72">github.com/745laurelwood/flip7</text>
+  </g>
+  <path d="M798 166V472" stroke="#d8b061" stroke-opacity="0.16"/>
+  <g transform="translate(860 154) scale(5.1875)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Cardano">
+  <!-- Cardano, the coach for Flip 7: two dice, 3 + 4 = 7, the likeliest throw,
+       as Cardano worked out in his book on games of chance. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0f3651"/><stop offset="1" stop-color="#0a2c3f"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#faf9f5"/><stop offset="1" stop-color="#ece8de"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#tile)"/>
+  <!-- hairline rim, as on the skin's card back: keeps the tile apart from a dark toolbar -->
+  <rect x="0.375" y="0.375" width="63.25" height="63.25" rx="13.625" fill="none" stroke="#6fb0ff" stroke-opacity="0.22" stroke-width="0.75"/>
+  <g transform="rotate(-12 24 26.5)">
+    <rect x="12" y="14.5" width="24" height="24" rx="4.32" fill="url(#face)" stroke="#0a2c3f" stroke-width="1.6" paint-order="stroke"/>
+    <g fill="#0d1821"><circle cx="30.48" cy="20.02" r="2.28"/><circle cx="24" cy="26.5" r="2.28"/><circle cx="17.52" cy="32.98" r="2.28"/></g>
+  </g>
+  <g transform="rotate(13 40.5 39.5)">
+    <rect x="28.5" y="27.5" width="24" height="24" rx="4.32" fill="#d8b061" stroke="#0a2c3f" stroke-width="1.6" paint-order="stroke"/>
+    <g fill="#0d1821"><circle cx="34.02" cy="33.02" r="2.28"/><circle cx="46.98" cy="33.02" r="2.28"/><circle cx="34.02" cy="45.98" r="2.28"/><circle cx="46.98" cy="45.98" r="2.28"/></g>
+  </g>
+</svg>
+  </g>
+</svg>
