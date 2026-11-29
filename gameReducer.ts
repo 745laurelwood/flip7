@@ -3,7 +3,7 @@ import {
   PendingAction, Player, Spectator, TableMoment,
 } from './types';
 import { createDeck, drawCard, shuffle } from './utils/deck';
-import { EMPTY_SLOT_NAME, MAX_LOG_ENTRIES, CHAT_MAX_HISTORY, pickBotNames } from './constants';
+import { EMPTY_SLOT_NAME, MAX_LOG_ENTRIES, CHAT_MAX_HISTORY, CHAT_MAX_LEN, pickBotNames } from './constants';
 import {
   ACTION_LABELS, DEFAULT_PLAYERS, FLIP_7_BONUS, MAX_PLAYERS, MIN_PLAYERS,
   MODIFIER_LABELS, WINNING_SCORE, hasFlip7, scorePlayer,
@@ -165,6 +165,8 @@ export const gameReducer = (state: GameState, action: Action): GameState => {
     }
 
     case 'START_ROUND': {
+      if (state.gamePhase !== 'LOBBY' && state.gamePhase !== 'ROUND_OVER') return state;
+      if (state.players.length === 0) return state;
       const isFirstRound = state.gamePhase === 'LOBBY';
       const roundNumber = state.roundNumber + 1;
 
@@ -232,7 +234,7 @@ export const gameReducer = (state: GameState, action: Action): GameState => {
       const drawn = dealTo(state, playerIndex);
       // A drawn action card stops play until it is aimed; a Flip Three run
       // takes over the turn entirely. Otherwise the turn passes on.
-      if (drawn.pendingAction || drawn.flipThree) return drawn;
+      if (drawn.gamePhase !== 'PLAYING' || drawn.pendingAction || drawn.flipThree) return drawn;
       return advance(drawn, playerIndex);
     }
 
@@ -252,6 +254,7 @@ export const gameReducer = (state: GameState, action: Action): GameState => {
 
     case 'RESOLVE_FLIP_THREE': {
       if (state.gamePhase !== 'PLAYING') return state;
+      if (state.pendingAction) return state;
       const run = state.flipThree;
       if (!run) return state;
 
@@ -292,11 +295,16 @@ export const gameReducer = (state: GameState, action: Action): GameState => {
     case 'ADD_LOG':
       return { ...state, gameLog: logPush(state.gameLog, action.payload) };
 
-    case 'SEND_CHAT':
+    case 'SEND_CHAT': {
+      const sender = state.players[action.payload?.playerIndex];
+      if (!sender || typeof action.payload?.text !== 'string') return state;
+      const text = action.payload.text.trim().slice(0, CHAT_MAX_LEN);
+      if (!text) return state;
       return {
         ...state,
-        chatLog: [...(state.chatLog ?? []), action.payload].slice(-CHAT_MAX_HISTORY),
+        chatLog: [...(state.chatLog ?? []), { ...action.payload, name: sender.name, text }].slice(-CHAT_MAX_HISTORY),
       };
+    }
 
     case 'ADD_SPECTATOR': {
       const list = state.spectators ?? [];
@@ -329,6 +337,7 @@ function withStatus(state: GameState, index: number, status: Player['status']): 
  * `from` is the seat that just acted.
  */
 function advance(state: GameState, from: number): GameState {
+  if (state.gamePhase !== 'PLAYING') return state;
   if (roundIsOver(state)) return endRound(state);
   const next = nextActive(state.players, from);
   if (next === -1) return endRound(state);
@@ -416,7 +425,7 @@ function applyNumber(state: GameState, index: number, value: number, card: Flip7
         : `${player.name} drew ${value}`,
     ),
   };
-  return withCard;
+  return flipped ? endRound(withCard) : withCard;
 }
 
 /**
@@ -512,7 +521,7 @@ function resolveAction(state: GameState, pending: PendingAction, target: number)
   return {
     ...cleared,
     discard: [...cleared.discard, { kind: 'action', action: 'flipThree', id: pending.cardId }],
-    flipThree: { target, remaining: 3, deferred: [] },
+    flipThree: { target, remaining: 3, deferred: [], drawnBy: pending.drawnBy, resume: state.flipThree },
   };
 }
 
@@ -529,6 +538,7 @@ function giveSecondChance(state: GameState, target: number, cardId: string): Gam
  * was drawn inside a Flip Three, in which case the run is still going.
  */
 function continueAfterAction(state: GameState, drawnBy: number): GameState {
+  if (state.gamePhase !== 'PLAYING') return state;
   if (state.flipThree) return state;
   return advance(state, drawnBy);
 }
@@ -546,20 +556,15 @@ function finishFlipThree(state: GameState): GameState {
 
   // A player who busted mid-run does not get to use what they turned up.
   if (!isInRound(target)) {
-    return advance(
-      { ...state, flipThree: null, discard: [...state.discard, ...deferred] },
-      run.target,
-    );
+    return finishFlipThreeChain({ ...state, discard: [...state.discard, ...deferred] }, run);
   }
 
   const next = deferred.shift();
-  if (!next) return advance({ ...state, flipThree: null }, run.target);
+  if (!next) return finishFlipThreeChain(state, run);
 
   const rest = { ...state, flipThree: null };
   const pending: PendingAction = { action: next.action, drawnBy: run.target, cardId: next.id };
-  const queued: GameState = deferred.length > 0
-    ? { ...rest, flipThree: { target: run.target, remaining: 0, deferred } }
-    : rest;
+  const queued: GameState = { ...rest, flipThree: { ...run, remaining: 0, deferred } };
 
   if (!needsAiming(queued, run.target, next.action)) {
     return resolveAction({ ...queued, pendingAction: pending }, pending, run.target);
@@ -567,8 +572,19 @@ function finishFlipThree(state: GameState): GameState {
   return { ...queued, pendingAction: pending };
 }
 
+function finishFlipThreeChain(state: GameState, run: NonNullable<GameState['flipThree']>): GameState {
+  const resumed = { ...state, flipThree: run.resume ?? null };
+  return run.resume ? finishFlipThree(resumed) : advance(resumed, run.drawnBy ?? run.target);
+}
+
 /** Banks every line, then decides whether the match is over. */
 function endRound(state: GameState): GameState {
+  if (state.gamePhase !== 'PLAYING' || !roundIsOver(state)) return state;
+  // A Flip 7 ends every run immediately. Deferred actions still belong to
+  // the round, so discard the entire nested continuation before clearing it.
+  const queued: ActionCard[] = [];
+  for (let run = state.flipThree; run; run = run.resume ?? null) queued.push(...run.deferred);
+  if (state.pendingAction) queued.push({ kind: 'action', action: state.pendingAction.action, id: state.pendingAction.cardId });
   const players = state.players.map(p => {
     const score = scorePlayer(p);
     return { ...p, lastRoundScore: score, total: p.total + score };
@@ -586,6 +602,7 @@ function endRound(state: GameState): GameState {
     ...state,
     gamePhase: isGameOver ? 'GAME_OVER' : 'ROUND_OVER',
     players,
+    discard: [...state.discard, ...queued],
     pendingAction: null,
     flipThree: null,
     gameLog: log,

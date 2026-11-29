@@ -9,7 +9,7 @@ import { MomentBanner, isShownMoment } from './components/MomentBanner';
 import { Lobby } from './views/Lobby';
 import { MOMENT_CUES, sounds } from './utils/sound';
 import { chooseTarget, shouldHit } from './utils/ai';
-import { MQTT_BROKER, redactForWire, roomTopic } from './utils/net';
+import { MQTT_BROKER, redactForWire, roomTopic, isAuthorizedClientAction } from './utils/net';
 import { clearSession, loadSession, saveSession, SavedSession } from './utils/session';
 import { ChatMessage, GameState, Player, Spectator, TableMoment } from './types';
 import {
@@ -50,13 +50,6 @@ export default function App() {
   // Only the host runs the game: it owns the draw pile, the bots and the
   // timers. A client sends what its player did and renders what comes back.
   const isDriver = !isMultiplayer || isHost;
-
-  // ── Actions a seated client may ask the host to apply ──
-  // Everything else — round lifecycle, lobby admin, the log — is host-only and
-  // dropped if it turns up on the wire.
-  const CLIENT_ALLOWED_ACTIONS = new Set<Action['type']>([
-    'HIT', 'STAY', 'AIM_ACTION', 'SEND_CHAT', 'RETURN_TO_LOBBY',
-  ]);
 
   /** Host applies locally; a client asks the host to. */
   const handleDispatch = (action: Action) => {
@@ -182,10 +175,7 @@ export default function App() {
         if (!originatorPeerId || !action || typeof action.type !== 'string') return;
         const sender = s.players.find(p => p.peerId === originatorPeerId && p.isHuman);
         if (!sender) return;
-        if (!CLIENT_ALLOWED_ACTIONS.has(action.type)) return;
-        // Nobody acts on anyone else's behalf.
-        const declared = action?.payload?.playerIndex;
-        if (typeof declared === 'number' && declared !== sender.id) return;
+        if (!isAuthorizedClientAction(s, sender.id, action)) return;
         dispatch(action);
         return;
       }
@@ -498,12 +488,12 @@ export default function App() {
   // separate flips instead of one jump.
   useEffect(() => {
     if (!isDriver) return;
-    if (state.gamePhase !== 'PLAYING' || !state.flipThree) return;
+    if (state.gamePhase !== 'PLAYING' || !state.flipThree || state.pendingAction) return;
     const timer = setTimeout(() => {
       dispatch({ type: 'RESOLVE_FLIP_THREE' });
     }, FLIP_THREE_STEP_MS);
     return () => clearTimeout(timer);
-  }, [isDriver, state.gamePhase, state.flipThree]);
+  }, [isDriver, state.gamePhase, state.flipThree, state.pendingAction]);
 
   // ── Round end ──
   useEffect(() => {

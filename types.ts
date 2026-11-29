@@ -54,7 +54,7 @@ export interface Player {
    * way, because the effect is the same, but the two do not read the same.
    */
   frozen?: boolean;
-  /** Banked across rounds. First past the target wins. */
+  /** Banked across rounds. Highest total wins once anyone reaches the target. */
   total: number;
   /** What this seat scored in the round just finished, for the summary. */
   lastRoundScore: number;
@@ -90,6 +90,10 @@ export interface PendingAction {
 export interface FlipThreeRun {
   target: number;
   remaining: number;
+  /** Turn resumes after the original drawer once every nested run is resolved. */
+  drawnBy?: number;
+  /** A nested Flip Three must retain the actions queued behind it. */
+  resume?: FlipThreeRun | null;
   /** Action cards drawn mid-run, resolved once the run finishes. */
   deferred: ActionCard[];
 }

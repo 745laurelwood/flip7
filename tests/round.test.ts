@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { Action, gameReducer, INITIAL_STATE, makeEmptyPlayer } from '../gameReducer';
 import { Flip7Card, GameState } from '../types';
 import { FLIP_7_BONUS, WINNING_SCORE } from '../rules';
+import { createDeck } from '../utils/deck';
+import { chooseTarget, shouldHit } from '../utils/ai';
 
 const num = (v: number, tag = ''): Flip7Card => ({ kind: 'number', value: v, id: `n${v}-${tag}` });
 const mod = (m: any): Flip7Card => ({ kind: 'modifier', modifier: m, id: `m-${m}` });
@@ -289,7 +291,7 @@ describe('action cards', () => {
     it('draws the target three cards, one at a time', () => {
       const state = gameReducer(table(2, [act('flipThree'), num(1), num(2), num(3)]), hit(0));
       const aimed = gameReducer(state, aim(0, 0));
-      expect(aimed.flipThree).toEqual({ target: 0, remaining: 3, deferred: [] });
+      expect(aimed.flipThree).toEqual({ target: 0, remaining: 3, deferred: [], drawnBy: 0, resume: null });
 
       let s = aimed;
       s = gameReducer(s, flipStep());
@@ -459,5 +461,119 @@ describe('the lobby', () => {
     expect(big.players).toHaveLength(8);
     const small = gameReducer(INITIAL_STATE, { type: 'INIT_LOBBY', payload: { isHost: true, seats: 1 } });
     expect(small.players).toHaveLength(2);
+  });
+});
+
+describe('reported Flip Three and banking regressions', () => {
+  it('banks a last-player Freeze exactly once and does not bank a resent END_ROUND', () => {
+    const s = run(table(2, [num(9), num(5), act('freeze')]), hit(0), hit(1), stay(0), hit(1));
+    expect(s.gamePhase).toBe('ROUND_OVER');
+    expect(s.players.map(p => p.lastRoundScore)).toEqual([9, 5]);
+    expect(s.players.map(p => p.total)).toEqual([9, 5]);
+    expect(gameReducer(s, { type: 'END_ROUND' })).toBe(s);
+  });
+
+  it('does not allow an active round to be ended or restarted early', () => {
+    const s = table(2, [num(9)]);
+    expect(gameReducer(s, { type: 'END_ROUND' })).toBe(s);
+    expect(gameReducer(s, { type: 'START_ROUND' })).toBe(s);
+    expect(gameReducer(INITIAL_STATE, { type: 'START_ROUND' })).toBe(INITIAL_STATE);
+  });
+
+  it('waits indefinitely for a queued aim before stepping the next action', () => {
+    let s = run(table(3, [act('flipThree', 'x'), num(4), act('freeze', 'a'), act('secondChance', 'a'), num(9)]),
+      hit(0), aim(0, 1), flipStep(), flipStep(), flipStep(), flipStep());
+    expect(s.pendingAction?.action).toBe('freeze');
+    expect(s.flipThree?.deferred.map(c => c.action)).toEqual(['secondChance']);
+    expect(gameReducer(s, flipStep())).toBe(s);
+    expect(gameReducer(s, flipStep())).toBe(s);
+    s = gameReducer(s, aim(1, 2));
+    expect(s.players[2].frozen).toBe(true);
+    s = gameReducer(s, flipStep());
+    expect(s.players[1].hasSecondChance).toBe(true);
+    s = gameReducer(s, flipStep());
+    expect(s.flipThree).toBeNull();
+    expect(s.currentTurn).toBe(1);
+    expect(s.discard.some(c => c.id === 'a-freeze-a')).toBe(true);
+  });
+
+  it('keeps queued Freeze behind a nested Flip Three that needs no aim', () => {
+    let s = run(table(2, [num(3), act('flipThree', 'a'), act('flipThree', 'b'), act('freeze', 'x'), num(7), num(8), num(9), num(10)]),
+      hit(0), stay(1), hit(0), flipStep(), flipStep(), flipStep(), flipStep());
+    expect(s.flipThree?.remaining).toBe(3);
+    expect(s.flipThree?.resume?.deferred.map(c => c.id)).toEqual(['a-freeze-x']);
+    s = run(s, flipStep(), flipStep(), flipStep(), flipStep());
+    expect(s.players[0].frozen).toBe(true);
+    s = gameReducer(s, flipStep());
+    expect(s.gamePhase).toBe('ROUND_OVER');
+    expect(s.players[0].total).toBe(37);
+    expect(s.discard.some(c => c.id === 'a-freeze-x')).toBe(true);
+  });
+
+  it('resumes after the original drawer, leaving intervening seats their turns', () => {
+    const s = run(table(4, [act('flipThree', 'a'), num(1), num(2), num(3), num(4)]),
+      hit(0), aim(0, 2), flipStep(), flipStep(), flipStep(), flipStep());
+    expect(s.currentTurn).toBe(1);
+    expect(s.players[2].line.filter(c => c.kind === 'number')).toHaveLength(3);
+  });
+
+  it('resumes the original turn after a queued Flip Three is aimed at a different seat', () => {
+    let s = run(table(4, [act('flipThree', 'a'), act('flipThree', 'b'), num(2), act('freeze', 'c'), num(5), num(6), num(7)]),
+      hit(0), aim(0, 2), flipStep(), flipStep(), flipStep(), flipStep());
+    expect(s.pendingAction?.action).toBe('flipThree');
+    s = run(s, aim(2, 3), flipStep(), flipStep(), flipStep(), flipStep());
+    expect(s.pendingAction?.action).toBe('freeze');
+    expect(s.pendingAction?.drawnBy).toBe(2);
+    s = run(s, aim(2, 3), flipStep());
+    expect(s.currentTurn).toBe(1);
+    expect(s.players[3].frozen).toBe(true);
+    expect(s.flipThree).toBeNull();
+  });
+
+  it('ends immediately on Flip 7 and discards actions from every deferred continuation', () => {
+    let s = table(3, [num(6), num(12)]);
+    s = { ...s,
+      players: s.players.map((p, i) => i === 2 ? { ...p, line: [0, 1, 2, 3, 4, 5].map(v => num(v)) } : p),
+      flipThree: { target: 2, drawnBy: 1, remaining: 3, deferred: [act('freeze', 'inner') as any],
+        resume: { target: 1, drawnBy: 0, remaining: 0, deferred: [act('secondChance', 'outer') as any] } },
+    };
+    const ended = gameReducer(s, flipStep());
+    expect(ended.gamePhase).toBe('ROUND_OVER');
+    expect(ended.players[2].total).toBe(36);
+    expect(ended.deck.map(c => c.id)).toEqual(['n12-']);
+    expect(ended.flipThree).toBeNull();
+    expect(ended.pendingAction).toBeNull();
+    expect(ended.discard.map(c => c.id)).toEqual(['a-freeze-inner', 'a-secondChance-outer']);
+    expect(gameReducer(ended, flipStep())).toBe(ended);
+    expect(gameReducer(ended, { type: 'END_ROUND' })).toBe(ended);
+  });
+});
+
+describe('whole-match card accounting', () => {
+  for (const seats of [2, 3, 4, 5, 6, 7, 8]) it(`preserves all94cards through ${seats}-player computer matches`, () => {
+    let s = gameReducer(INITIAL_STATE, { type: 'START_GAME', payload: { playerName: 'P0', numPlayers: seats } });
+    s = gameReducer(s, { type: 'START_ROUND' });
+    let steps = 0;
+    while (s.gamePhase !== 'GAME_OVER') {
+      expect(++steps).toBeLessThan(5000);
+      let action: Action;
+      if (s.gamePhase === 'ROUND_OVER') action = { type: 'START_ROUND' };
+      else if (s.pendingAction) action = aim(s.pendingAction.drawnBy, chooseTarget(s, s.pendingAction.drawnBy, s.pendingAction.action));
+      else if (s.flipThree) action = flipStep();
+      else action = shouldHit(s, s.players[s.currentTurn]) ? hit(s.currentTurn) : stay(s.currentTurn);
+      const next = gameReducer(s, action);
+      expect(next).not.toBe(s);
+      s = next;
+      const cards = [...s.deck, ...s.discard, ...s.players.flatMap(p => p.line)];
+      for (let queued = s.flipThree; queued; queued = queued.resume ?? null) cards.push(...queued.deferred);
+      if (s.pendingAction) cards.push({ kind: 'action', action: s.pendingAction.action, id: s.pendingAction.cardId });
+      expect(cards).toHaveLength(createDeck().length);
+      expect(new Set(cards.map(c => c.id)).size).toBe(cards.length);
+      if (s.gamePhase === 'ROUND_OVER' || s.gamePhase === 'GAME_OVER') {
+        expect(s.pendingAction).toBeNull();
+        expect(s.flipThree).toBeNull();
+      }
+    }
+    expect(Math.max(...s.players.map(p => p.total))).toBeGreaterThanOrEqual(WINNING_SCORE);
   });
 });
