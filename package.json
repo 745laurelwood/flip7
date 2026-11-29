@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "npm run test:core && npm run test:network",
+    "test:core": "vitest run",
+    "test:network": "node --test --test-concurrency=1 checks/*.test.mjs"
   },
   "dependencies": {
     "@laurelwood/card-class": "github:745laurelwood/card-class#v0.5.0",
