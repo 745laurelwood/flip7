@@ -153,6 +153,8 @@ export default function App() {
   useEffect(() => {
     handleDataRef.current = (data: any) => {
       const s = stateRef.current;
+      // Commit a seat or action before accepting another authenticated message.
+      const commit = (action: Action) => flushSync(() => dispatch(action));
       const room = s.roomId;
       if (!room) return;
       const publish = (msg: any) => { void sendToPeer(msg.peerId, msg); };
@@ -171,7 +173,7 @@ export default function App() {
         if (returning !== -1) {
           const np = [...s.players];
           np[returning] = { ...np[returning], isOnline: true };
-          dispatch({ type: 'UPDATE_PLAYERS', payload: np });
+          commit({ type: 'UPDATE_PLAYERS', payload: np });
           publish({ type: 'JOIN_ACCEPTED', peerId: joiner, role: 'player', playerIndex: returning });
           rebroadcast(np, specs);
           return;
@@ -195,7 +197,7 @@ export default function App() {
           if (slot !== -1) {
             const np = [...s.players];
             np[slot] = { ...np[slot], name, isHuman: true, peerId: joiner, isOnline: true };
-            dispatch({ type: 'UPDATE_PLAYERS', payload: np });
+            commit({ type: 'UPDATE_PLAYERS', payload: np });
             publish({ type: 'JOIN_ACCEPTED', peerId: joiner, role: 'player', playerIndex: slot });
             rebroadcast(np, specs);
             return;
@@ -206,7 +208,7 @@ export default function App() {
 
         // Turning up mid-game: watch until the next match.
         const spec: Spectator = { name, peerId: joiner };
-        dispatch({ type: 'ADD_SPECTATOR', payload: spec });
+        commit({ type: 'ADD_SPECTATOR', payload: spec });
         publish({ type: 'JOIN_ACCEPTED', peerId: joiner, role: 'spectator' });
         rebroadcast(s.players, [...specs, spec]);
         return;
@@ -218,7 +220,7 @@ export default function App() {
         const sender = s.players.find(p => p.peerId === originatorPeerId && p.isHuman);
         if (!sender) return;
         if (!isAuthorizedClientAction(s, sender.id, action)) return;
-        dispatch(action);
+        commit(action);
         return;
       }
 
@@ -226,11 +228,11 @@ export default function App() {
         const gone = data.originatorPeerId;
         const specs = s.spectators ?? [];
         if (specs.some(sp => sp.peerId === gone)) {
-          dispatch({ type: 'REMOVE_SPECTATOR', payload: { peerId: gone } });
+          commit({ type: 'REMOVE_SPECTATOR', payload: { peerId: gone } });
           rebroadcast(s.players, specs.filter(sp => sp.peerId !== gone));
           return;
         }
-        dispatch({ type: 'SET_PLAYER_OFFLINE', payload: { peerId: gone } });
+        commit({ type: 'SET_PLAYER_OFFLINE', payload: { peerId: gone } });
         return;
       }
 
@@ -238,7 +240,7 @@ export default function App() {
         const gone = data.originatorPeerId;
         const specs = s.spectators ?? [];
         if (specs.some(sp => sp.peerId === gone)) {
-          dispatch({ type: 'REMOVE_SPECTATOR', payload: { peerId: gone } });
+          commit({ type: 'REMOVE_SPECTATOR', payload: { peerId: gone } });
           rebroadcast(s.players, specs.filter(sp => sp.peerId !== gone));
           return;
         }
@@ -249,7 +251,7 @@ export default function App() {
         if (idx <= 0) return;
         const np = [...s.players];
         np[idx] = makeEmptyPlayer(idx, EMPTY_SLOT_NAME, false);
-        dispatch({ type: 'UPDATE_PLAYERS', payload: np });
+        commit({ type: 'UPDATE_PLAYERS', payload: np });
         rebroadcast(np, specs);
       }
     };
